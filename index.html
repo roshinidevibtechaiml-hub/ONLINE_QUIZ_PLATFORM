@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>🎯 Fun Online Quiz (Self-contained)</title>
+  <style>
+    /* ---------- Basic layout ---------- */
+    :root { --accent:#6c5ce7; --accent-dark:#341f97; --bg1:#89f7fe; --bg2:#66a6ff; }
+    body{
+      margin:0;font-family:'Poppins',sans-serif;
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    .card{
+      background:rgba(255,255,255,0.95);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.15);
+      width:100%;max-width:900px;
+    }
+    h1,h2{margin:0 0 12px 0}
+    .center {text-align:center}
+
+    /* ---------- Login ---------- */
+    #login-area { display:flex; gap:20px; align-items:center; justify-content:space-between; }
+    .login-left { width:48%; padding:10px; }
+    .login-right { width:48%; padding:10px; }
+    .login-right input{
+      width:100%;padding:12px;border-radius:10px;border:1px solid #ddd;font-size:16px;margin-bottom:12px;
+    }
+    .btn{background:var(--accent);color:white;padding:10px 16px;border:none;border-radius:10px;cursor:pointer;}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .hero-img{width:100%;height:220px;border-radius:12px;object-fit:cover;display:block}
+
+    /* ---------- Quiz ---------- */
+    #quiz-area{display:none}
+    .meta { display:flex;justify-content:space-between;align-items:center;margin-bottom:12px; }
+    .question-card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 6px 14px rgba(0,0,0,0.06)}
+    .question-card h3{margin:0 0 10px 0}
+    .options{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .option{
+      padding:12px;border-radius:10px;background:#f5f6fa;cursor:pointer;border:1px solid transparent;transition:all .18s;
+      display:flex;align-items:center;gap:10px;
+    }
+    .option:hover{transform:translateY(-4px);box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .option.selected{border:2px solid var(--accent);background:linear-gradient(90deg,#ffffff,#f0f4ff)}
+    .submit-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+
+    /* ---------- Result ---------- */
+    #result-area{display:none;text-align:center}
+    .trophy{width:110px;margin:12px auto;display:block}
+
+    /* Responsive */
+    @media (max-width:720px){
+      .login-left,.login-right{width:100%}
+      .options{grid-template-columns:1fr}
+      .hero-img{height:160px}
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <!-- LOGIN -->
+    <div id="login-area">
+      <div class="login-left">
+        <h1>🎯 Welcome to the Fun Quiz!</h1>
+        <p>Enter your name to start. Fun emojis and pictures included ✨</p>
+        <img class="hero-img" src="https://images.unsplash.com/photo-1529101091764-c3526daf38fe?q=80&w=1400&auto=format&fit=crop&ixlib=rb-4.0.3&s=8d7a2b0c55f0f7f386e9a7e0a3f16e2f" alt="quiz hero">
+      </div>
+
+      <div class="login-right center">
+        <h2>👋 Let's play</h2>
+        <input id="username" placeholder="👤 Your name (e.g. Roshini)" />
+        <div style="display:flex;gap:10px;align-items:center;justify-content:center;">
+          <button id="startBtn" class="btn" disabled>⏳ Loading questions...</button>
+          <button id="use-sample" class="btn" style="background:#ff7b7b">Use sample</button>
+        </div>
+        <p style="font-size:13px;color:#555;margin-top:10px">The quiz will try to load from <code>http://localhost:5000/api/quiz</code>. If your server isn't running, click <b>Use sample</b>.</p>
+      </div>
+    </div>
+
+    <!-- QUIZ -->
+    <div id="quiz-area" style="margin-top:12px">
+      <div class="meta">
+        <div id="welcome" style="font-weight:600">Welcome, Guest</div>
+        <div id="progress">Question 0 / 0</div>
+      </div>
+
+      <div id="questions-wrap"></div>
+
+      <div class="submit-row">
+        <div id="feedback" style="font-weight:600;color:#333"></div>
+        <div>
+          <button id="prevBtn" class="btn" style="background:#999;margin-right:8px;display:none">◀ Prev</button>
+          <button id="nextBtn" class="btn">Next ▶</button>
+          <button id="submitBtn" class="btn" style="display:none;background:var(--accent)">✅ Submit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div id="result-area" style="margin-top:16px">
+      <h2>🏆 Quiz Completed!</h2>
+      <p id="scoreText" style="font-size:18px"></p>
+      <img class="trophy" src="https://cdn-icons-png.flaticon.com/512/2278/2278992.png" alt="trophy">
+      <div style="margin-top:12px">
+        <button id="restartBtn" class="btn">🔁 Play Again</button>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* ---------- Self-contained quiz logic ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  const startBtn = document.getElementById('startBtn');
+  const useSampleBtn = document.getElementById('use-sample');
+  const usernameInput = document.getElementById('username');
+  const loginArea = document.getElementById('login-area');
+  const quizArea = document.getElementById('quiz-area');
+  const questionsWrap = document.getElementById('questions-wrap');
+  const welcomeLabel = document.getElementById('welcome');
+  const progressLabel = document.getElementById('progress');
+  const nextBtn = document.getElementById('nextBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const submitBtn = document.getElementById('submitBtn');
+  const feedback = document.getElementById('feedback');
+  const resultArea = document.getElementById('result-area');
+  const scoreText = document.getElementById('scoreText');
+  const restartBtn = document.getElementById('restartBtn');
+
+  let quizData = [];
+  let currentIndex = 0;
+  let answers = []; // user selected answers by index (string values)
+  let loaded = false;
+
+  // Fallback sample data if fetch fails or user chooses sample
+  const sampleData = [
+    { question: "Which language runs in a web browser?", options:["Java","C","Python","JavaScript"], correctAnswer: "JavaScript" },
+    { question: "What does CSS stand for?", options:["Central Style Sheets","Cascading Style Sheets","Computer Style Sheets","Creative Style Sheets"], correctAnswer: "Cascading Style Sheets" },
+    { question: "Which one is a JavaScript framework? 🤓", options:["Laravel","Django","React","Spring"], correctAnswer: "React" },
+    { question: "HTML stands for?", options:["Hyper Text Markup Language","High Text Machine Language","Hyperlink Text Mark Language","None"], correctAnswer: "Hyper Text Markup Language" }
+  ];
+
+  // Try fetching from API; on fail, keep sampleData but still allow start.
+  function loadQuizData() {
+    return fetch('http://localhost:5000/api/quiz', { mode: 'cors' })
+      .then(res => {
+        if (!res.ok) throw new Error('network response not ok');
+        return res.json();
+      })
+      .then(json => {
+        if (!Array.isArray(json) || json.length === 0) throw new Error('empty data');
+        quizData = json;
+      })
+      .catch(err => {
+        console.warn('Using fallback sample quiz data (fetch failed):', err);
+        quizData = sampleData;
+      })
+      .finally(() => {
+        loaded = true;
+        startBtn.disabled = false;
+        startBtn.textContent = '▶ Start Quiz';
+      });
+  }
+
+  // Initialize: load data
+  startBtn.disabled = true;
+  startBtn.textContent = '⏳ Loading questions...';
+  loadQuizData();
+
+  // Allow user to explicitly use sample immediately
+  useSampleBtn.addEventListener('click', () => {
+    quizData = sampleData;
+    loaded = true;
+    startBtn.disabled = false;
+    startBtn.textContent = '▶ Start Quiz (sample)';
+  });
+
+  // Render current question card only (one at a time)
+  function renderQuestion(index) {
+    questionsWrap.innerHTML = '';
+    feedback.textContent = '';
+    const q = quizData[index];
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    const qnum = index+1;
+    const emoji = ["🤔","🧠","🤓","✨","🔥"][index % 5];
+    card.innerHTML = `
+      <h3>Q${qnum}. ${escapeHtml(q.question)} ${emoji}</h3>
+      <ul class="options"></ul>
+    `;
+    const ul = card.querySelector('.options');
+    q.options.forEach(opt => {
+      const li = document.createElement('li');
+      li.className = 'option';
+      li.textContent = opt;
+      li.dataset.answer = opt;
+      li.addEventListener('click', () => {
+        // mark selection for this question
+        answers[index] = opt;
+        // visual selection (remove others in this card)
+        ul.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+        li.classList.add('selected');
+        feedback.textContent = `Selected: ${opt}`;
+      });
+      // if previously answered, mark selected
+      if (answers[index] === opt) li.classList.add('selected');
+      ul.appendChild(li);
+    });
+    questionsWrap.appendChild(card);
+
+    // update progress and buttons
+    progressLabel.textContent = `Question ${index+1} / ${quizData.length}`;
+    prevBtn.style.display = index === 0 ? 'none' : 'inline-block';
+    nextBtn.style.display = index === quizData.length-1 ? 'none' : 'inline-block';
+    submitBtn.style.display = index === quizData.length-1 ? 'inline-block' : 'none';
+  }
+
+  // Escapes HTML to prevent accidental injection if using server data
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // Start quiz
+  startBtn.addEventListener('click', () => {
+    if (!loaded) { alert('Still loading questions, please wait...'); return; }
+    const name = usernameInput.value.trim() || 'Guest';
+    welcomeLabel.textContent = `Welcome, ${name} 🎉`;
+    loginArea.style.display = 'none';
+    quizArea.style.display = 'block';
+    currentIndex = 0;
+    answers = new Array(quizData.length).fill(null);
+    renderQuestion(currentIndex);
+  });
+
+  // Navigation
+  nextBtn.addEventListener('click', () => {
+    if (currentIndex < quizData.length - 1) {
+      currentIndex++;
+      renderQuestion(currentIndex);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+  prevBtn.addEventListener('click', () => {
+    if (currentIndex > 0) {
+      currentIndex--;
+      renderQuestion(currentIndex);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+
+  // Submit and show results
+  submitBtn.addEventListener('click', () => {
+    // ensure user answered at least one (optional) or warn if unanswered
+    const numAnswered = answers.filter(a => a).length;
+    if (numAnswered < quizData.length) {
+      if (!confirm(`You have ${quizData.length - numAnswered} unanswered question(s). Submit anyway?`)) return;
+    }
+
+    // calculate score
+    let score = 0;
+    quizData.forEach((q, i) => {
+      if (answers[i] && answers[i] === q.correctAnswer) score++;
+    });
+
+    const perc = ((score / quizData.length) * 100).toFixed(1);
+    quizArea.style.display = 'none';
+    resultArea.style.display = 'block';
+    scoreText.innerHTML = `🎉 <strong>${score}</strong> / <strong>${quizData.length}</strong> &nbsp; — &nbsp; <strong>${perc}%</strong><br><small>Great job, ${usernameInput.value || 'Player'}!</small>`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Restart: reload the page (clear state)
+  restartBtn.addEventListener('click', () => {
+    location.reload();
+  });
+
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+.feedback {
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.correct {
+  background: #2ecc71 !important;
+  color: white;
+}
+
+.wrong {
+  background: #e74c3c !important;
+  color: white;
+}
+
+.selected {
+  background: #74b9ff;
+  color: white;
+  font-weight: bold;
+}
+.selected {
+  background: #74b9ff;
+  color: #fff;
+  font-weight: bold;
+}
+
+.correct {
+  background: #2ecc71 !important;
+  color: #fff;
+}
+
+.wrong {
+  background: #e74c3c !important;
+  color: #fff;
+}
+
+.correct-answer {
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.submit-btn {
+  margin-top: 20px;
+  background: #6c5ce7;
+  color: white;
+  border: none;
+  padding: 12px 25px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: 0.3s;
+}
+
+.submit-btn:hover {
+  background: #341f97;
+}
+
+#result {
+  margin-top: 25px;
+  font-size: 20px;
+  color: #fff;
+}
